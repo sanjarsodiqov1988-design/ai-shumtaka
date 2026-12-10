@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>AI Shumtaka: Bu nima?!</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap');
+
+  :root {
+    --bg-grad: radial-gradient(circle at 50% 15%, #2f1963 0%, #13092c 68%, #090417 100%);
+    --gold: #ffcc00;
+    --neon-blue: #00e5ff;
+    --neon-pink: #ff2a85;
+    --neon-green: #00e676;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, .game-title, .option-letter {
+    font-family: 'Fredoka', 'Inter', sans-serif;
+  }
+
+  body {
+    background: var(--bg-grad);
+    color: #ffffff;
+    min-height: 100dvh;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 450px;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(env(safe-area-inset-top), 10px) 14px max(env(safe-area-inset-bottom), 14px);
+    position: relative;
+    background: linear-gradient(180deg, rgba(124, 58, 237, 0.16) 0%, rgba(12, 6, 32, 0.72) 100%);
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+  }
+
+  .stage-spotlight {
+    position: absolute;
+    top: -40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    height: 340px;
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.2) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glass-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
+  }
+
+  .game-title {
+    background: linear-gradient(90deg, #ffffff 0%, #ffcc00 50%, #00e5ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 4px 18px rgba(255, 204, 0, 0.25);
+  }
+
+  .stage-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 0.86;
+    max-height: 295px;
+    border-radius: 22px;
+    border: 2px solid rgba(255, 204, 0, 0.5);
+    background: #140b2e;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 0 28px rgba(139, 92, 246, 0.35);
+    cursor: zoom-in;
+  }
+
+  #art-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+    animation: popIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  #fallback-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .option-btn {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    border-radius: 15px;
+    padding: 11px 10px;
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+
+  .option-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .option-btn.correct {
+    background: linear-gradient(135deg, #00b09b, #96c93d);
+    border-color: #ffffff;
+    animation: pulseWin 0.45s ease;
+  }
+
+  .option-btn.wrong {
+    background: linear-gradient(135deg, #cb2d3e, #ef473a);
+    border-color: #ff8a80;
+    animation: shake 0.35s ease;
+  }
+
+  .option-btn.eliminated {
+    opacity: 0.2;
+    pointer-events: none;
+    text-decoration: line-through;
+  }
+
+  .spinner {
+    width: 38px;
+    height: 38px;
+    border: 4px solid rgba(255, 255, 255, 0.15);
+    border-top-color: #00e5ff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes popIn { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes pulseWin { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes floatSlow { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.06); } }
+
+  .reveal-showcase {
+    animation: floatSlow 2.6s ease-in-out infinite;
+    box-shadow: 0 0 35px rgba(255, 204, 0, 0.45), inset 0 0 20px rgba(0, 229, 255, 0.35);
+  }
+
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="stage-spotlight"></div>
+
+  <!-- Top HUD -->
+  <header class="flex items-center justify-between gap-1.5 z-10 pt-1">
+    <div id="hud-level" class="glass-pill px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-cyan-300 border-cyan-400/50">
+      ⭐ Daraja: 1
+    </div>
+    <div id="hud-streak" class="glass-pill px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-amber-400 border-amber-400/50">
+      🔥 0
+    </div>
+    <div id="hud-misses" class="glass-pill px-2 py-1.5 rounded-xl text-[11px] font-extrabold text-rose-300 border-rose-400/40" title="3 ta xato ketma-ket bo'lsa jarima o'yini tushadi">
+      ❤️ 3
+    </div>
+    <button onclick="openShop()" id="hud-coins" class="glass-pill px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-yellow-300 border-yellow-400/60 active:scale-95 transition">
+      🪙 150
+    </button>
+    <div class="flex items-center gap-1">
+      <button id="mute-btn" onclick="toggleMute()" title="Ovozni yoqish/o'chirish" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-sm active:scale-90 transition">
+        🔊
+      </button>
+      <button onclick="openShop()" class="bg-gradient-to-r from-pink-500 to-orange-500 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-white shadow-lg shadow-pink-500/30 active:scale-95 transition">
+        🛒
+      </button>
+    </div>
+  </header>
+
+  <!-- Found Items Mini-Gallery Strip -->
+  <div id="found-strip-wrap" class="hidden z-10 mt-1.5 bg-black/35 border border-white/10 rounded-xl px-2.5 py-1.5">
+    <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300 mb-1">
+      <span>🏆 Topilgan narsalar kolleksiyasi:</span>
+      <span id="found-count-label">0 / 24</span>
+    </div>
+    <div id="found-strip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+  </div>
+
+  <!-- Title & Difficulty Tag -->
+  <div class="text-center my-1 z-10">
+    <h1 class="game-title text-xl font-bold tracking-wide uppercase">AI SHUMTAKA: BU NIMA?!</h1>
+    <div id="difficulty-label" class="inline-block text-[11px] font-bold px-3 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 mt-0.5">
+      1-daraja: Kamuflyaj va g'alati rakurs
+    </div>
+  </div>
+
+  <!-- AI Host Box -->
+  <div class="glass-pill rounded-2xl p-2.5 flex items-center gap-2.5 mb-2 z-10">
+    <div id="host-avatar" class="w-11 h-11 rounded-full bg-gradient-to-br from-indigo-600 via-pink-500 to-amber-400 flex items-center justify-center text-2xl shrink-0 border-2 border-yellow-400 shadow-md">
+      🤖
+    </div>
+    <div class="flex-1 min-w-0">
+      <div id="host-name" class="text-[11px] font-extrabold text-yellow-300 uppercase tracking-wide">
+        AI Shumtaka (Standart)
+      </div>
+      <div id="host-speech" class="text-xs text-purple-100 leading-snug">
+        Men buni 100% mehr va uydagi eski narsalardan yasadim! Qani, topib ko'r-chi!
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Stage Canvas / AI Image -->
+  <div class="stage-frame z-10" onclick="openZoomModal()">
+    <img id="art-image" alt="AI Scrap Art Sculpture">
+    <canvas id="fallback-canvas" width="440" height="380"></canvas>
+
+    <!-- AI Status & Zoom Badges -->
+    <div id="ai-mode-badge" class="absolute top-2.5 left-2.5 bg-black/65 backdrop-blur-md text-[10px] font-bold px-2.5 py-1 rounded-lg border border-white/15 text-cyan-300 pointer-events-none">
+      ✨ AI Skrap-Art
+    </div>
+    <div class="absolute bottom-2.5 right-2.5 bg-black/65 backdrop-blur-md text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-white/20 text-white pointer-events-none">
+      🔍 Kattalashtirish
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loader" class="absolute inset-0 bg-[#12072b]/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2.5 z-20 transition-opacity duration-300">
+      <div class="spinner"></div>
+      <div id="loader-text" class="text-xs font-bold text-cyan-300 text-center px-6">
+        AI mayda-chuyda buyumlardan shakl yasamoqda...
+      </div>
+    </div>
+  </div>
+
+  <!-- Materials & Hints Box -->
+  <div class="bg-black/40 border border-white/10 rounded-2xl px-3 py-2 my-2 z-10">
+    <div id="materials-list" class="text-xs text-purple-200 leading-snug mb-1">
+      <strong class="text-white">🧩 Ashyolar:</strong> Yuklanmoqda...
+    </div>
+    <div id="hint-display" class="text-xs font-bold text-yellow-300">
+      💡 Sha'ma: ...
+    </div>
+    <div id="extra-hint-display" class="hidden mt-1.5 pt-1.5 border-t border-dashed border-yellow-400/30 text-xs font-semibold text-emerald-300"></div>
+  </div>
+
+  <!-- Quick Boosters Row -->
+  <div class="grid grid-cols-3 gap-2 mb-2 z-10">
+    <button id="btn-5050" onclick="useFiftyFifty()" class="glass-pill rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-white active:scale-95 disabled:opacity-40 transition">
+      <span>🎯 50 / 50</span>
+      <span class="text-[10px] text-yellow-300">150 🪙</span>
+    </button>
+    <button id="btn-hint" onclick="useExtraHint()" class="glass-pill rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-white active:scale-95 disabled:opacity-40 transition">
+      <span>🔍 Aniq sha'ma</span>
+      <span class="text-[10px] text-yellow-300">100 🪙</span>
+    </button>
+    <button id="btn-skip" onclick="useSkipRound()" class="glass-pill rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-white active:scale-95 disabled:opacity-40 transition">
+      <span>⏭ Almashtirish</span>
+      <span class="text-[10px] text-yellow-300">200 🪙</span>
+    </button>
+  </div>
+
+  <!-- 4 Answer Options -->
+  <div id="options-container" class="grid grid-cols-2 gap-2.5 z-10"></div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-4 bg-[#12072b]/95 border border-yellow-400 text-white px-4 py-2 rounded-full text-xs font-bold opacity-0 pointer-events-none transition-all duration-200 z-50 whitespace-nowrap shadow-xl">
+  Xabar
+</div>
+
+<!-- Shop Modal -->
+<div id="shop-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+  <div class="w-full max-w-[410px] max-h-[86dvh] overflow-y-auto bg-gradient-to-b from-[#251154] to-[#12072c] border-2 border-yellow-400 rounded-3xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-white/15">
+      <div class="text-lg font-extrabold text-yellow-300">🛒 AI Shumtaka Do'koni</div>
+      <button onclick="closeShop()" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">✕</button>
+    </div>
+
+    <div id="shop-balance-text" class="text-xs font-extrabold text-yellow-300 mb-3">
+      Sizning balansingiz: 150 🪙
+    </div>
+
+    <div class="text-[11px] uppercase font-extrabold text-cyan-300 tracking-wider mb-2">⚡ Tezkor Busterlar</div>
+    <div class="space-y-2 mb-4">
+      <div class="bg-white/5 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+        <div>
+          <h4 class="text-xs font-bold text-white">🎯 50/50 Yordam</h4>
+          <p class="text-[11px] text-purple-200">2 ta noto'g'ri javob variantini olib tashlaydi</p>
+        </div>
+        <button onclick="buyFromShop('5050')" class="bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shrink-0">150 🪙</button>
+      </div>
+      <div class="bg-white/5 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+        <div>
+          <h4 class="text-xs font-bold text-white">🔍 Qo'shimcha aniq sha'ma</h4>
+          <p class="text-[11px] text-purple-200">Yashirin obyekt haqida yaqqol ishora ochadi</p>
+        </div>
+        <button onclick="buyFromShop('hint')" class="bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shrink-0">100 🪙</button>
+      </div>
+      <div class="bg-white/5 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+        <div>
+          <h4 class="text-xs font-bold text-white">⏭ Raundni almashtirish</h4>
+          <p class="text-[11px] text-purple-200">Darajani saqlagan holda boshqa rasmga o'tadi</p>
+        </div>
+        <button onclick="buyFromShop('skip')" class="bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shrink-0">200 🪙</button>
+      </div>
+    </div>
+
+    <div class="text-[11px] uppercase font-extrabold text-cyan-300 tracking-wider mb-2">🎭 AI Boshlovchi Skinlari (500 🪙)</div>
+    <div id="skins-list" class="space-y-2"></div>
+  </div>
+</div>
+
+<!-- Round Result Modal -->
+<div id="result-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+  <div class="w-full max-w-[390px] bg-gradient-to-b from-[#251154] to-[#12072c] border-2 border-yellow-400 rounded-3xl p-5 text-center shadow-2xl">
+    <!-- Highlighted Revealed Object Card -->
+    <div id="res-reveal-card" class="reveal-showcase mx-auto w-28 h-28 rounded-3xl bg-gradient-to-br from-amber-400/25 via-purple-500/30 to-cyan-400/25 border-2 border-yellow-300 flex flex-col items-center justify-center mb-3 relative">
+      <div id="res-object-icon" class="text-6xl drop-shadow-lg">🐘</div>
+      <div id="res-object-badge" class="mt-1 px-2.5 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide">
+        Fil
+      </div>
+    </div>
+    <h2 id="res-title" class="text-xl font-extrabold text-white mb-1.5">Barakalla! To'g'ri topdingiz!</h2>
+    <p id="res-desc" class="text-xs text-purple-200 leading-relaxed mb-3">Bu haqiqatan ham Fil edi!</p>
+    <div id="res-reward" class="inline-block bg-yellow-400/20 border border-yellow-400 text-yellow-300 font-extrabold text-sm px-4 py-1.5 rounded-full mb-4">
+      +150 🪙
+    </div>
+    <button onclick="nextRound()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/30 active:scale-95 transition">
+      Keyingi raund ➔
+    </button>
+  </div>
+</div>
+
+<!-- 3-Strike Penalty Challenge Modal (Riddle or Arithmetic) -->
+<div id="penalty-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+  <div class="w-full max-w-[400px] bg-gradient-to-b from-[#3b0d2e] via-[#220a38] to-[#12072c] border-2 border-rose-500 rounded-3xl p-5 text-center shadow-2xl">
+    <div class="inline-block bg-rose-500/20 border border-rose-400 text-rose-300 text-[11px] font-extrabold uppercase px-3 py-1 rounded-full mb-2">
+      🚨 3 marta ketma-ket xato! Jarima sinovi
+    </div>
+    <div id="penalty-icon" class="text-4xl mb-1.5">🧮</div>
+    <h3 id="penalty-type-title" class="text-lg font-extrabold text-white mb-2">AI Shumtaka sinovi!</h3>
+    <p id="penalty-question" class="text-sm font-bold text-amber-200 bg-black/40 border border-white/10 rounded-2xl p-3.5 mb-3 leading-relaxed">
+      Savol yuklanmoqda...
+    </p>
+    <div id="penalty-feedback" class="text-xs font-bold text-rose-300 mb-2 hidden">
+      ❌ Noto'g'ri! Yana urinib ko'ring, jarimadan qutulish uchun to'g'ri yeching!
+    </div>
+    <div id="penalty-options" class="grid grid-cols-2 gap-2.5"></div>
+  </div>
+</div>
+
+<!-- Fullscreen Zoom Modal -->
+<div id="zoom-modal" onclick="closeZoomModal()" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+  <div class="w-full max-w-[430px] bg-[#160a33] border-2 border-yellow-400 rounded-3xl p-2.5 text-center shadow-2xl">
+    <img id="zoom-img" alt="Zoomed AI Sculpture" class="w-full rounded-2xl">
+    <p class="text-xs text-purple-200 mt-2 font-medium">Yopish uchun ekranga bosing</p>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   1. WEB AUDIO API SYNTHESIZER & MUTE CONTROL
+========================================================= */
+let isMuted = false;
+
+const SoundFX = {
+  ctx: null,
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  playTone(freq, type, duration, delay = 0, vol = 0.15) {
+    if (isMuted) return;
+    try {
+      this.init();
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(this.ctx.currentTime + delay);
+      osc.stop(this.ctx.currentTime + delay + duration);
+    } catch (e) {}
+  },
+  click() { this.playTone(520, 'sine', 0.08, 0, 0.12); },
+  coin() {
+    this.playTone(987.77, 'sine', 0.12, 0, 0.15);
+    this.playTone(1318.51, 'sine', 0.25, 0.09, 0.15);
+  },
+  win() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, 'triangle', 0.22, i * 0.09, 0.16);
+    });
+  },
+  lose() {
+    this.playTone(300, 'sawtooth', 0.2, 0, 0.14);
+    this.playTone(210, 'sawtooth', 0.35, 0.15, 0.14);
+  }
+};
+
+function toggleMute() {
+  isMuted = !isMuted;
+  const btn = document.getElementById('mute-btn');
+  btn.textContent = isMuted ? '🔇' : '🔊';
+  if (!isMuted) SoundFX.click();
+}
+
+/* =========================================================
+   2. AI HOST SKINS & PERSONALITIES
+========================================================= */
+const SKINS = [
+  {
+    id: 'default',
+    name: 'AI Shumtaka (Standart)',
+    avatar: '🤖',
+    price: 0,
+    desc: "Hazilkash va maqtanchoq shou boshlovchisi",
+    quotes: [
+      "Men buni 100% mehr bilan yasadim! Qani, fon ichidan topib ko'r-chi?!",
+      "Pikasso buni ko'rsa, mo'yqalamini sindirardi! Bu nima?",
+      "Diqqat bilan qara, tartibsiz buyumlar orasida sirli shakl yashirin!"
+    ]
+  },
+  {
+    id: 'otaxon',
+    name: 'Qishloqlik Otaxon',
+    avatar: '👴',
+    price: 500,
+    desc: "Omborxonadagi eski-tuski narsalardan san'at yaratadi",
+    quotes: [
+      "Ey bolam, ombordagi ketmon-chelaklarni yig'ib bir nima yasadim-da, top-chi!",
+      "Hozirgi yoshlar buni darrov topadi deyishdi, qani bir ko'raylik-chi!",
+      "Choyni xo'plab, yaxshilab razm sol-chi, nimaga o'xshaydi?"
+    ]
+  },
+  {
+    id: 'hacker',
+    name: 'Kiberpank Xaker',
+    avatar: '🕶️',
+    price: 500,
+    desc: "Eski plata, sim va neon chiroqlar ustasi",
+    quotes: [
+      "Tizim algoritmi buzildi: kamuflyaj-obyekt yuklandi. Dekodlay olasanmi?",
+      "Matritsa ichidagi chiqindilardan yangi model kompilyatsiya qildim!",
+      "Skanerlaringni yoq, bu optik illyuziyani hamma ham yecholmaydi."
+    ]
+  },
+  {
+    id: 'chef',
+    name: 'Jahldor Oshpaz',
+    avatar: '👨‍🍳',
+    price: 500,
+    desc: "Sabzavot, qozon va oshxona anjomlaridan yasaydi",
+    quotes: [
+      "Oshxonada nima topsam qozonga soldim, oxirida mana shu chiqdi! Nima bu?!",
+      "Ko'zlaringni och! Bu shunchaki salat emas, bu yuqori oshxona san'ati!",
+      "Tezroq top, hozir taomim kuyib ketadi!"
+    ]
+  }
+];
+
+/* =========================================================
+   3. 24 HIDDEN OBJECTS DATABASE (Camouflaged & Tricky Angles)
+========================================================= */
+const OBJECTS_DB = [
+  {
+    answer: 'Fil',
+    realEmoji: '🐘',
+    options: ['Fil', 'Eski changyutgich', 'Karkidon', 'Sabzavotlar uyumi'],
+    easyMat: "Tarvuzlar, gofra shlang, qozon qopqoqlari, bananlar...",
+    hardMat: "Zanglagan chelaklar, eski truba, patnislar, oshxona chiqindilari...",
+    hint: "Og'ir qadam bosadi, lekin bu yerda yashil va kulrang buyumlar orasiga berkingan.",
+    extraHint: "Afrika va Hindistonda yashaydigan, uzun xartumli ulkan jonivor.",
+    promptCore: "Camouflaged junk sculpture assemblage forming the hidden silhouette of an elephant, built from striped green watermelons, a grey ribbed vacuum cleaner hose, round metal pot lids, yellow bananas, and wooden brooms, photographed from an awkward steep high three-quarter rear-side angle",
+    camoBg: "set inside an overflowing, messy rustic bazaar fruit and hardware stall filled with piles of green watermelons, coiled grey hoses, stacked metal pots, and wooden brooms so the sculpture blends seamlessly into the cluttered background",
+    emojis: ['🍉', '🔌', '🍌', '🧹']
+  },
+  {
+    answer: 'Vertolyot',
+    realEmoji: '🚁',
+    options: ['Vertolyot', 'Shift ventilyatori', 'Mikser', 'Samolyot'],
+    easyMat: "Plastik baklajka, 2 ta chang'i, ventilyator parragi...",
+    hardMat: "Katta oshqovoq, temir lineykalar, eski stul oyoqlari, simlar...",
+    hint: "Yuqoridagi parragi ko'zga tashlanadi, lekin rakurs juda chalg'ituvchi.",
+    extraHint: "Uchish-qo'nish yo'lagisiz ham tik ko'tarila oladigan havo transporti.",
+    promptCore: "Optical illusion junk sculpture shaped like a helicopter, assembled from a dusty plastic water jug, wooden ceiling fan blades, two old wooden skis, and a wire kitchen whisk, shot from an extreme low worm's-eye angle looking upward",
+    camoBg: "placed inside a crowded, chaotic attic workshop packed with hanging ceiling fans, tangled wires, wooden planks, plastic bottles, and dusty tools sharing the exact same colors and textures",
+    emojis: ['🍾', '🪭', '🎿', '🔦']
+  },
+  {
+    answer: 'Timsoh',
+    realEmoji: '🐊',
+    options: ['Timsoh', 'Tishli arra', 'Bodring savati', 'Kaltakesak'],
+    easyMat: "Yashil bodringlar, tishli arralar, sabzi bo'laklari...",
+    hardMat: "Yashil rezina shlang, kir qisqichlar, po'stloq va tugmalar...",
+    hint: "Yashil ranglar va o'tkir tishli metallar orasidan yirtqich qiyofasini izlang.",
+    extraHint: "Daryolarda yashovchi, jag'lari baquvvat yashil sudraluvchi.",
+    promptCore: "Deceptive Arcimboldo hardware and vegetable sculpture shaped like a crocodile, made from bumpy green cucumbers, toothed metal handsaws, carrots, and bottle caps, captured from a steep top-down flat-lay perspective",
+    camoBg: "lying camouflaged on a cluttered green carpenter's workbench covered in wood shavings, coiled green garden hoses, scattered saws, leafy greens, and tools that disguise its outline",
+    emojis: ['🥒', '🪚', '🥕', '🐊']
+  },
+  {
+    answer: 'Velosiped',
+    realEmoji: '🚲',
+    options: ['Velosiped', 'Pitsa qutilari', 'Aravacha', 'Mototsikl'],
+    easyMat: "2 ta katta pitsa, supurgi dastagi, ilgichlar...",
+    hardMat: "Kostryulka qopqoqlari, sim ilgichlar, rezina shlang...",
+    hint: "Ikkita yumaloq narsa g'ildirak vazifasini bajarayotganiga e'tibor bering.",
+    extraHint: "Benzinsiz, pedal aylantirib haydaladigan ikki g'ildirakli transport.",
+    promptCore: "Tricky junk assemblage forming a bicycle silhouette, constructed from two round pepperoni pizzas, bent wire clothes hangers, a wooden broomstick, and a red cushion, photographed from a skewed diagonal close-up angle",
+    camoBg: "camouflaged inside a chaotic pizzeria back kitchen filled with round baking trays, hanging wire racks, brooms, red aprons, and warm-toned clutter",
+    emojis: ['🍕', '🚲', '🧹', '🛋️']
+  },
+  {
+    answer: 'Pingvin',
+    realEmoji: '🐧',
+    options: ['Pingvin', 'Oshxona idishlari', 'Termos', "Qarg'a"],
+    easyMat: "Qora baqlajon, oq likopcha, sabzi, qora qoshiqlar...",
+    hardMat: "Eski qora etik, oq sochiq, apelsin po'chog'i, tugmalar...",
+    hint: "Qora va oq idish-tovoqlar orasida bir qush yashiringan.",
+    extraHint: "Antarktida muzliklarida yashaydigan, ucha olmaydigan dengiz qushi.",
+    promptCore: "Camouflaged vegetable and tableware sculpture shaped like a penguin, crafted from a dark purple eggplant, a white ceramic plate, a baby carrot, and black soup spoons, viewed from a high tilted corner angle",
+    camoBg: "blended into a messy kitchen sink counter stacked with black pans, white ceramic plates, scattered cutlery, and dark eggplants",
+    emojis: ['🍆', '🍽️', '🥕', '🥄']
+  },
+  {
+    answer: 'Gitara',
+    realEmoji: '🎸',
+    options: ['Gitara', 'Oshqovoq va chizgich', 'Tennis raketkasi', "Cho'mich"],
+    easyMat: "Katta oshqovoq, taxta lineyka, rezina iplar...",
+    hardMat: "Tennis raketkasi, konserva banka, simlar va yog'och qoshiq...",
+    hint: "Uzun dasta va dumaloq qorin — musiqa ohangini eslatadi.",
+    extraHint: "Torlarini chertib chalinadigan olti torli mashhur musiqa asbobi.",
+    promptCore: "Disguised junk sculpture forming an acoustic guitar, built from a round orange pumpkin, a long wooden ruler, stretched rubber bands, and a tin lid, shot from an extreme foreshortened perspective along the neck",
+    camoBg: "hidden amidst an autumn harvest storage room piled with orange pumpkins, wooden crates, rulers, twine, and rustic farm clutter",
+    emojis: ['🎃', '📏', '🎸', '🧶']
+  },
+  {
+    answer: 'Toshbaqa',
+    realEmoji: '🐢',
+    options: ['Toshbaqa', 'Qurilish kaskasi', 'Karam va kartoshka', "Qo'ziqorin"],
+    easyMat: "Sariq kaska, 4 ta kartoshka, yashil karam bargi...",
+    hardMat: "To'nkarilgan tog'ora, bodringlar, toshlar va arqon...",
+    hint: "Qattiq qopqoq ostidan to'rtta kichik oyoq mo'ralab turibdi.",
+    extraHint: "Ustida qattiq kosasi bor, juda sekin yuradigan jonivor.",
+    promptCore: "Camouflaged junk sculpture shaped like a turtle, using a scratched yellow construction hard hat, four dirty potatoes, and a crumpled green cabbage leaf, photographed from a ground-level macro angle",
+    camoBg: "half-buried in a messy construction site pile of gravel, yellow safety helmets, scattered potatoes, burlap sacks, and green weeds",
+    emojis: ['⛑️', '🥔', '🥬', '🐢']
+  },
+  {
+    answer: 'Robot',
+    realEmoji: '🤖',
+    options: ['Robot', 'Eski texnika uyumi', 'Muzlatgich', 'Televizor'],
+    easyMat: "Mikroto'lqinli pech, toster, konserva bankalar, vilkalar...",
+    hardMat: "Eski radio, simlar, kalkulyator, temir qutilar, lampochka...",
+    hint: "Barcha oshxona texnikalari birlashib tirik mavjudotga aylangan.",
+    extraHint: "Odamga o'xshash shaklda yig'ilgan mexanik sun'iy yordamchi.",
+    promptCore: "Complex scrap appliance assemblage forming a humanoid robot silhouette, built from a chrome toaster, a vintage microwave, tin cans, and metal forks, shot from a dramatic tilted Dutch angle",
+    camoBg: "camouflaged inside a cramped electronic repair junkyard wall covered in old microwaves, toasters, tangled cables, silver metal boxes, and spare parts",
+    emojis: ['🍞', '📻', '🥫', '🍴']
+  },
+  {
+    answer: 'Kosmos raketasi',
+    realEmoji: '🚀',
+    options: ['Kosmos raketasi', 'Termos va voronka', 'Mayoq', 'Shamdon'],
+    easyMat: "Kumush termos, qizil voronka, 3 ta qoshiq, paxta...",
+    hardMat: "Plastik shisha, folga qog'oz, sabzilar, qizil paypoq...",
+    hint: "Pastidagi oq tutun buluti uni yuqoriga uchirayotgandek.",
+    extraHint: "Kosmonavtlarni Yerdan koinotga olib chiquvchi uchish apparati.",
+    promptCore: "Deceptive household junk sculpture shaped like a space rocket, made from a silver thermos flask, a red plastic funnel, metal spoons, and cotton wool, photographed from a steep top-down looking-down angle",
+    camoBg: "surrounded by messy kitchen counter clutter of silver pots, red plastic funnels, scattered spoons, flour, and white dish towels that camouflage its shape",
+    emojis: ['🚀', '🔻', '🥄', '☁️']
+  },
+  {
+    answer: 'Sher (Arslon)',
+    realEmoji: '🦁',
+    options: ['Sher (Arslon)', 'Spagetti likopchasi', 'Kungaboqar', 'Ayiq'],
+    easyMat: "Sariq qovun, quruq makaronlar, kungaboqar yaproqlari...",
+    hardMat: "Apelsin, makaronlar, eski mochalka, sariq supurgi...",
+    hint: "Atrofidagi sariq iplar uning haybatli yolini hosil qilgan.",
+    extraHint: "Hayvonlar podshohi deb ataladigan, qalin yolli yirtqich.",
+    promptCore: "Arcimboldo food collage forming a lion's face, made from a textured yellow melon surrounded by tangled dry spaghetti pasta, autumn leaves, and sunflower petals, viewed from an off-center angled close-up",
+    camoBg: "camouflaged on a chaotic rustic dining table overflowing with dry pasta bundles, yellow melons, dried sunflowers, and golden autumn foliage",
+    emojis: ['🍈', '🍝', '🌻', '🦁']
+  },
+  {
+    answer: 'Avtomobil',
+    realEmoji: '🚗',
+    options: ['Avtomobil', 'Eski jomadon', 'Grammofon plastinkasi', 'Dazmol'],
+    easyMat: "Qizil jomadon, 4 ta qora plastinka, 2 ta fonar...",
+    hardMat: "Karton quti, piyoz halqalari, temir qopqoqlar, oyna...",
+    hint: "Sayohat sumkasi to'rtta qora disk ustida yo'lga chiqqan.",
+    extraHint: "To'rt g'ildirakli, ruli va faralari bor yengil yo'l transporti.",
+    promptCore: "Camouflaged junk assemblage shaped like a vintage car, built from a worn red suitcase, four black vinyl records, two metal flashlights, and a ladle, shot from a low front-three-quarter corner angle",
+    camoBg: "placed inside a crowded antique flea market booth crammed with stacked vintage suitcases, vinyl records, old flashlights, and dusty bric-a-brac",
+    emojis: ['🧳', '💿', '🔦', '🚗']
+  },
+  {
+    answer: "Boyo'g'li (Ukki)",
+    realEmoji: '🦉',
+    options: ["Boyo'g'li (Ukki)", 'Ananas va CD disklar', 'Devor soati', 'Mushuk'],
+    easyMat: "Ananas, 2 ta yaltiroq CD disk, banan po'chog'i...",
+    hardMat: "Qarag'ay g'uddasi, CD disklar, banan po'chog'i, xashak...",
+    hint: "Ikkita yaltiroq doira tunda sizga tikilib turgandek.",
+    extraHint: "Kechasi ov qiladigan, ko'zlari katta va dono qush.",
+    promptCore: "Disguised junk sculpture shaped like an owl, crafted from a spiky pineapple, two reflective CD discs, a banana peel, and dry leaves, photographed from a partially obscured angled perspective",
+    camoBg: "hidden among a dense pile of tropical fruits, scattered shiny CDs, dried autumn leaves, and woven baskets that disguise its silhouette",
+    emojis: ['🍍', '💿', '🍂', '🦉']
+  },
+  {
+    answer: 'Traktor',
+    realEmoji: '🚜',
+    options: ['Traktor', 'Chelak va tarvuzlar', 'Ekskavator', 'Kombayn'],
+    easyMat: "Yashil chelak, 2 ta katta tarvuz, 2 ta qizil olma...",
+    hardMat: "Kastryulka, temir truba, avtomobil shinasi, g'ishtlar...",
+    hint: "Orqa va old g'ildiraklari har xil o'lchamdagi mevalardan yasalgan.",
+    extraHint: "Qishloq xo'jaligida yer haydaydigan og'ir texnika.",
+    promptCore: "Camouflaged junk assemblage shaped like a farm tractor, constructed from an upside-down green metal bucket, two large watermelons, two red apples, and a metal pipe, shot from a skewed rear-side angle",
+    camoBg: "blended into a messy farm shed floor littered with green buckets, piles of watermelons, apples, metal pipes, and garden clutter",
+    emojis: ['🪣', '🍉', '🍎', '🚜']
+  },
+  {
+    answer: 'Akula',
+    realEmoji: '🦈',
+    options: ['Akula', 'Jinsi shim uyumi', 'Oshxona pichogʻi', 'Delfin'],
+    easyMat: "Kulrang jinsi shim, oshxona pichog'i, oq plastik vilkalar...",
+    hardMat: "Eski jinsi shim, temir qaychi, plastik stakanlar, arra...",
+    hint: "Kulrang mato ustidagi metall uchburchak suv yuzasidagi xavfni eslatadi.",
+    extraHint: "Okeanlarda yashaydigan, o'tkir tishli ulkan yirtqich baliq.",
+    promptCore: "Surreal camouflaged sculpture shaped like a shark, made from folded grey denim jeans, a metal kitchen knife blade, and white plastic forks, viewed from a dramatic low side-angle perspective",
+    camoBg: "lying amidst a chaotic pile of grey laundry clothes, metallic kitchen utensils, and crumpled grey fabrics that camouflage its body",
+    emojis: ['👖', '🔪', '🍴', '🦈']
+  },
+  {
+    answer: 'Fotoapparat',
+    realEmoji: '📷',
+    options: ['Fotoapparat', 'Gʻisht va banka', 'Eski radio', 'Soat'],
+    easyMat: "Qizil g'isht, konserva banka, shisha stakan, qopqoq...",
+    hardMat: "Kitob, shisha stakan, kalkulyator qismlari, simlar...",
+    hint: "To'rtburchak asos va oldinga chiqqan dumaloq shisha ko'z.",
+    extraHint: "Tasvir va lahzalarni muhrlab oladigan obyektivli qurilma.",
+    promptCore: "Camouflaged hardware assemblage shaped like a retro camera, built from a rough red clay brick, a metal tin can, a small glass cup, and a bottle cap, shot from an extreme angled close-up",
+    camoBg: "set on a cluttered bricklayer's table surrounded by red bricks, empty tin cans, glass jars, and construction debris",
+    emojis: ['🧱', '🥫', '🥃', '📷']
+  },
+  {
+    answer: 'Tuya',
+    realEmoji: '🐫',
+    options: ['Tuya', 'Qovoq va sviter', 'Jirafa', 'Ot'],
+    easyMat: "Jigarrang sviter, 2 ta qovoq, uzun paypoq, tayoqlar...",
+    hardMat: "Eski sviter, 2 ta kartoshka qopchasi, supurgi dastalari...",
+    hint: "Ustidagi ikkita dumaloq tepalik uni boshqa hayvonlardan ajratib turadi.",
+    extraHint: "Cho'lda suvsiz uzoq yo'l bosa oladigan ikki o'rkachli hayvon.",
+    promptCore: "Deceptive household junk sculpture shaped like a two-humped camel, constructed from a brown knitted sweater, two orange pumpkins, a long stuffed sock, and wooden broomsticks, photographed from an awkward diagonal rear angle",
+    camoBg: "camouflaged inside a messy storage room full of brown blankets, piles of pumpkins, wooden brooms, and winter clothes",
+    emojis: ['🧥', '🎃', '🧦', '🐫']
+  },
+  {
+    answer: 'Gantel (Tosh)',
+    realEmoji: '🏋️',
+    options: ['Gantel (Tosh)', 'Karam va oʻqlov', 'Baraban tayoqchasi', 'Bolgʻa'],
+    easyMat: "Yog'och o'qlov, ikki uchida 2 ta katta yashil karam...",
+    hardMat: "Temir truba va ikki tomonida 2 ta qozon...",
+    hint: "Ikki cheti og'ir, o'rtasidan ushlab ko'tariladigan sport buyumi.",
+    extraHint: "Sport zalida qo'l mushaklarini chiniqtirish uchun ko'tariladigan tosh.",
+    promptCore: "Camouflaged vegetable sculpture shaped like a heavy gym dumbbell, made from a wooden rolling pin with two large green cabbages attached at both ends, shot from a steep foreshortened end-on perspective",
+    camoBg: "blended into a messy vegetable market counter overflowing with green cabbages, wooden rolling pins, crates, and leafy greens",
+    emojis: ['🥬', '🥖', '🏋️', '💪']
+  },
+  {
+    answer: 'Samolyot',
+    realEmoji: '✈️',
+    options: ['Samolyot', 'Banan va chizgich', 'Varrak', 'Qush'],
+    easyMat: "Katta banan, 2 ta uzun lineyka, 2 ta soch feni...",
+    hardMat: "Oq plastik truba, eski pardalar, 2 ta fen...",
+    hint: "Ikki yoniga yoyilgan qanotlar ostida ikkita shamol purkagich bor.",
+    extraHint: "Yo'lovchilarni bulutlar uzra uzoq manzilga eltuvchi havo layneri.",
+    promptCore: "Tricky junk art sculpture shaped like a passenger airplane, crafted from a large yellow banana, two crossed wooden rulers, and two hairdryers, photographed from a steep top-down perspective",
+    camoBg: "camouflaged on a cluttered desk and vanity table covered with yellow fruits, wooden rulers, tangled hairdryer cords, and notebooks",
+    emojis: ['🍌', '📏', '💨', '✈️']
+  },
+  {
+    answer: 'Tipratikan',
+    realEmoji: '🦔',
+    options: ['Tipratikan', 'Kartoshka va tishkovlagich', 'Kaktus', 'Kir yuvish choʻtkasi'],
+    easyMat: "Katta kartoshka, yuzlab yog'och tish kovlagichlar...",
+    hardMat: "Kir yuvish cho'tkasi, sabzi, qora zaytun mevalari...",
+    hint: "Dumaloq tana ustida yuzlab mayda nayzalar sanchilgan.",
+    extraHint: "Xavf tug'ilganda tikanli shar shakliga kirib oladigan kichik hayvon.",
+    promptCore: "Camouflaged food sculpture shaped like a hedgehog, made from a large oval brown potato bristling with hundreds of wooden toothpicks and plastic forks, with black olives, shot from a high-angle macro view",
+    camoBg: "hidden inside a rustic kitchen basket filled with raw potatoes, scattered toothpicks, wooden skewers, and dried twigs",
+    emojis: ['🥔', '🥢', '🫒', '🦔']
+  },
+  {
+    answer: 'Kir yuvish mashinasi',
+    realEmoji: '🧺',
+    options: ['Kir yuvish mashinasi', 'Karton quti va togʻora', 'Televizor', 'Pech'],
+    easyMat: "Oq karton quti, dumaloq shisha tog'ora, ichida paypoqlar...",
+    hardMat: "Muzlatgich qismi, kostryulka qopqog'i, tugmalar, shlang...",
+    hint: "Kvadrat quti markazidagi shaffof oynadan rang-barang kiyimlar ko'rinadi.",
+    extraHint: "Kirlarni suv va kukun bilan aylantirib yuvuvchi maishiy texnika.",
+    promptCore: "Camouflaged cardboard sculpture shaped like a front-load washing machine, built from a white cardboard box with a round glass bowl showing colorful socks inside, photographed from an angled side perspective",
+    camoBg: "stacked amidst a messy laundry and moving room full of white cardboard boxes, glass bowls, spilled laundry baskets, and tangled clothes",
+    emojis: ['📦', '🥣', '🧦', '🫧']
+  },
+  {
+    answer: 'Kapalak',
+    realEmoji: '🦋',
+    options: ['Kapalak', 'Rangli paypoqlar', 'Kitob varaqlari', 'Gul'],
+    easyMat: "O'rtada sabzi, ikki yonda 4 ta naqshli paypoq va varaqlar...",
+    hardMat: "Kir qisqich, banan po'choqlari, rangli paypoqlar, simlar...",
+    hint: "Simmetrik yoyilgan rang-barang matolar nafis qanotlarni eslatadi.",
+    extraHint: "Bahorda guldan-gulga uchib yuradigan chiroyli qanotli hasharot.",
+    promptCore: "Deceptive household assemblage shaped like a giant butterfly, made with an orange carrot body, four colorful patterned socks and magazine pages as wings, and paperclips, shot from an angled overhead view",
+    camoBg: "camouflaged on top of a messy bed covered with colorful scattered socks, open magazines, carrots, and patterned blankets",
+    emojis: ['🥕', '🧦', '📖', '🦋']
+  },
+  {
+    answer: 'Qaychi',
+    realEmoji: '✂️',
+    options: ['Qaychi', 'Pichoq va kulcha', 'Ombir', 'Koʻzoynak'],
+    easyMat: "Ikkita oshxona pichog'i va ikkita teshikli kulcha (bublik)...",
+    hardMat: "Temir lineykalar, ikkita likopcha halqasi, bolt-gayka...",
+    hint: "Ikkita halqa va kesishuvchi ikkita tig' birlashmasi.",
+    extraHint: "Qog'oz va matolarni kesish uchun ishlatiladigan ikki halqali asbob.",
+    promptCore: "Camouflaged kitchen assemblage shaped like a pair of scissors, constructed from two crossed metal knives bolted to two round baked bagels, photographed from a skewed flat-lay perspective",
+    camoBg: "blended into a cluttered bakery cutting board covered with bagels, scattered knives, flour, metal utensils, and bread crumbs",
+    emojis: ['🔪', '🥯', '🔩', '✂️']
+  },
+  {
+    answer: 'Suv osti kemasi',
+    realEmoji: '🚢',
+    options: ['Suv osti kemasi', 'Sariq oshqovoq va truba', 'Termos', 'Kit'],
+    easyMat: "Uzun sariq oshqovoq, egilgan oq truba, qopqoqlar...",
+    hardMat: "Sariq plastmassa bochka, soatlar, parrak...",
+    hint: "Uzunchoq sariq korpus tepasidan kuzatuv trubasi chiqib turibdi.",
+    extraHint: "Suv ostida ko'rinmay suzadigan periskoplik kema.",
+    promptCore: "Camouflaged junk sculpture shaped like a yellow submarine, made from a giant elongated yellow squash, a bent white PVC pipe periscope, and bottle caps, shot from a low angled perspective",
+    camoBg: "hidden inside a chaotic plumber's and gardener's shed filled with yellow squashes, bent white PVC pipes, buckets, and tools",
+    emojis: ['🎃', '🚿', '🟡', '🚢']
+  },
+  {
+    answer: 'Kompyuter sichqonchasi',
+    realEmoji: '🖱️',
+    options: ['Kompyuter sichqonchasi', 'Sovun va tangalar', 'Dazmol', 'Toshbaqa'],
+    easyMat: "Oq sovun bo'lagi, 2 ta tanga, g'ildirakcha va uzun ip...",
+    hardMat: "Kartoshka, kichkina g'ildirakcha, zaryadka kabeli, skotch...",
+    hint: "Kaft ostiga sig'adigan shakl va orqasidan cho'zilgan uzun dum.",
+    extraHint: "Kompyuter ekranidagi kursorni boshqaruvchi tugmali qurilma.",
+    promptCore: "Camouflaged minimalist junk sculpture shaped like a computer mouse, built from a bar of white soap, two coins, a small button wheel, and a shoelace wire, photographed from a tilted macro angle",
+    camoBg: "blended into a messy bathroom and desk corner cluttered with white soap bars, loose coins, tangled cables, and white ceramic tiles",
+    emojis: ['🧼', '🪙', '🔌', '🖱️']
+  }
+];
+
+/* =========================================================
+   3B. PENALTY RIDDLES & MATH GENERATOR
+========================================================= */
+const PENALTY_RIDDLES = [
+  {
+    q: "Topishmoq: O'zi suvda tug'iladi, lekin suvga tushsa o'lib ketadi. U nima?",
+    a: "Tuz",
+    opts: ["Tuz", "Baliq", "Muz", "Qog'oz"]
+  },
+  {
+    q: "Topishmoq: Qo'lsiz, oyoqsiz eshik ochar. U nima?",
+    a: "Shamol",
+    opts: ["Shamol", "Kalit", "Soyabon", "Bulut"]
+  },
+  {
+    q: "Topishmoq: Kechasi ko'p, kunduzi yo'q. U nima?",
+    a: "Yulduzlar",
+    opts: ["Yulduzlar", "Quyosh", "Tush", "Qushlar"]
+  },
+  {
+    q: "Topishmoq: O'zi bir qarich, soqoli ikki qarich. U nima?",
+    a: "Igna va ip",
+    opts: ["Igna va ip", "Supurgi", "Makkajo'xori", "Qalam"]
+  },
+  {
+    q: "Topishmoq: Qancha ko'p olsangiz, shuncha kattalashadi. U nima?",
+    a: "Chuqur (O'ra)",
+    opts: ["Chuqur (O'ra)", "Hamyon", "Qop", "Pufak"]
+  },
+  {
+    q: "Topishmoq: Barcha tillarda gapira oladi, lekin og'zi yo'q. U nima?",
+    a: "Aks-sado",
+    opts: ["Aks-sado", "Radio", "Kitob", "Telefon"]
+  },
+  {
+    q: "Topishmoq: Yomg'ir yog'ganda qanday tosh quruq bo'lmaydi?",
+    a: "Ho'l tosh",
+    opts: ["Ho'l tosh", "Oq tosh", "Katta tosh", "Daryo toshi"]
+  }
+];
+
+function createPenaltyChallenge() {
+  const isMath = Math.random() < 0.5;
+  if (isMath) {
+    const type = Math.floor(Math.random() * 3);
+    let q = '', ans = 0;
+    if (type === 0) {
+      const a = Math.floor(Math.random() * 12) + 6;
+      const b = Math.floor(Math.random() * 9) + 4;
+      const c = Math.floor(Math.random() * 15) + 5;
+      ans = a * b + c;
+      q = `Arifmetik sinov: (${a} × ${b}) + ${c} = ?`;
+    } else if (type === 1) {
+      const a = Math.floor(Math.random() * 50) + 45;
+      const b = Math.floor(Math.random() * 25) + 12;
+      const c = Math.floor(Math.random() * 15) + 3;
+      ans = a - b + c;
+      q = `Arifmetik sinov: ${a} - ${b} + ${c} = ?`;
+    } else {
+      const b = Math.floor(Math.random() * 8) + 4;
+      ans = Math.floor(Math.random() * 11) + 5;
+      const total = b * ans;
+      q = `Arifmetik sinov: (${total} ÷ ${b}) + 7 = ?`;
+      ans += 7;
+    }
+    const wrongSet = new Set();
+    while (wrongSet.size < 3) {
+      const offset = (Math.floor(Math.random() * 9) + 1) * (Math.random() < 0.5 ? 1 : -1);
+      if (ans + offset > 0 && ans + offset !== ans) wrongSet.add(ans + offset);
+    }
+    return {
+      icon: '🧮',
+      title: 'Matematik Jarima Sinovi!',
+      question: q,
+      answer: String(ans),
+      options: [String(ans), ...Array.from(wrongSet).map(String)]
+    };
+  } else {
+    const r = PENALTY_RIDDLES[Math.floor(Math.random() * PENALTY_RIDDLES.length)];
+    return {
+      icon: '🧩',
+      title: 'AI Topishmoq Sinovi!',
+      question: r.q,
+      answer: r.a,
+      options: [...r.opts]
+    };
+  }
+}
+
+/* =========================================================
+   4. GAME STATE & PERSISTENCE
+========================================================= */
+const DEFAULT_STATE = {
+  level: 1,
+  coins: 150,
+  streak: 0,
+  consecutiveMisses: 0,
+  discoveredItems: [],
+  equippedSkin: 'default',
+  ownedSkins: ['default'],
+  usedIndices: []
+};
+
+let state = { ...DEFAULT_STATE, ...(JSON.parse(localStorage.getItem('ai_shumtaka_camo_v1')) || {}) };
+if (!Array.isArray(state.discoveredItems)) state.discoveredItems = [];
+if (typeof state.consecutiveMisses !== 'number') state.consecutiveMisses = 0;
+
+function saveState() {
+  try {
+    localStorage.setItem('ai_shumtaka_camo_v1', JSON.stringify(state));
+  } catch (e) {}
+}
+
+let currentObj = null;
+let roundAnswered = false;
+let usedHelpThisRound = false;
+let roundGenerationId = 0;
+let activePenalty = null;
+
+/* =========================================================
+   5. INITIALIZATION & UI UPDATING
+========================================================= */
+function initGame() {
+  updateHUD();
+  renderFoundCollection();
+  updateHostUI();
+  loadRound();
+}
+
+function updateHUD() {
+  document.getElementById('hud-level').textContent = `⭐ Daraja: ${state.level}`;
+  document.getElementById('hud-streak').textContent = `🔥 ${state.streak}`;
+  const livesLeft = Math.max(0, 3 - state.consecutiveMisses);
+  document.getElementById('hud-misses').textContent = `${'❤️'.repeat(livesLeft)}${'🖤'.repeat(3 - livesLeft)}`;
+  document.getElementById('hud-coins').textContent = `🪙 ${state.coins}`;
+  document.getElementById('shop-balance-text').textContent = `Sizning balansingiz: ${state.coins} 🪙`;
+
+  const diffEl = document.getElementById('difficulty-label');
+  if (state.level <= 2) {
+    diffEl.textContent = `${state.level}-daraja: Kamuflyaj va g'alati rakurs`;
+    diffEl.className = 'inline-block text-[11px] font-bold px-3 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 mt-0.5';
+  } else if (state.level <= 5) {
+    diffEl.textContent = `${state.level}-daraja: Qiyin optik kamuflyaj`;
+    diffEl.className = 'inline-block text-[11px] font-bold px-3 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-400/30 mt-0.5';
+  } else {
+    diffEl.textContent = `${state.level}-daraja: Ekspert illyuziya (Super qiyin)`;
+    diffEl.className = 'inline-block text-[11px] font-bold px-3 py-0.5 rounded-full bg-pink-500/15 text-pink-300 border border-pink-400/30 mt-0.5';
+  }
+}
+
+function renderFoundCollection() {
+  const wrap = document.getElementById('found-strip-wrap');
+  const strip = document.getElementById('found-strip');
+  const countLabel = document.getElementById('found-count-label');
+
+  if (!state.discoveredItems || state.discoveredItems.length === 0) {
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  countLabel.textContent = `${state.discoveredItems.length} / ${OBJECTS_DB.length}`;
+  strip.innerHTML = '';
+
+  // Show most recently found items first as distinct glowing chips
+  [...state.discoveredItems].reverse().forEach((item, idx) => {
+    const chip = document.createElement('div');
+    chip.className = `shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border ${
+      idx === 0
+        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-sm shadow-emerald-400/30'
+        : 'bg-white/10 border-white/15 text-white'
+    }`;
+    chip.innerHTML = `<span>${item.emoji}</span><span>${item.name}</span>`;
+    strip.appendChild(chip);
+  });
+}
+
+function updateHostUI() {
+  const skin = SKINS.find(s => s.id === state.equippedSkin) || SKINS[0];
+  document.getElementById('host-avatar').textContent = skin.avatar;
+  document.getElementById('host-name').textContent = skin.name;
+  const randomQuote = skin.quotes[Math.floor(Math.random() * skin.quotes.length)];
+  document.getElementById('host-speech').textContent = randomQuote;
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.remove('opacity-0', '-translate-y-4');
+  toast.classList.add('opacity-100', 'translate-y-0');
+  setTimeout(() => {
+    toast.classList.remove('opacity-100', 'translate-y-0');
+    toast.classList.add('opacity-0', '-translate-y-4');
+  }, 2200);
+}
+
+/* =========================================================
+   6. GEMINI IMAGE GENERATION API WITH EXPONENTIAL BACKOFF
+========================================================= */
+function pickNextObject() {
+  if (state.usedIndices.length >= OBJECTS_DB.length) {
+    state.usedIndices = [];
+  }
+  let available = OBJECTS_DB.map((_, idx) => idx).filter(idx => !state.usedIndices.includes(idx));
+  const chosenIdx = available[Math.floor(Math.random() * available.length)];
+  state.usedIndices.push(chosenIdx);
+  saveState();
+  return OBJECTS_DB[chosenIdx];
+}
+
+function buildProgressivePrompt(obj, level) {
+  let difficultyLayer = '';
+  if (level <= 2) {
+    difficultyLayer = `${obj.camoBg}, realistic photography with natural shadows where background clutter partially overlaps and disguises the sculpture edges, slightly off-center framing, no text`;
+  } else if (level <= 5) {
+    difficultyLayer = `${obj.camoBg}, heavy visual camouflage where surrounding objects share the exact same colors and textures, extreme perspective distortion, partially obscured behind foreground clutter, dim moody lighting, no text`;
+  } else {
+    difficultyLayer = `${obj.camoBg}, mind-bending optical pile illusion where a chaotic heap of junk only forms the hidden silhouette from this exact crooked camera angle, deep shadows, dense foreground obstacles, high visual noise, no text`;
+  }
+  return `${obj.promptCore}, ${difficultyLayer}`;
+}
+
+async function generateScrapArtImage(promptText, genId) {
+  if (genId !== roundGenerationId) return null;
+  const seed = Math.floor(Math.random() * 999999);
+  const encoded = encodeURIComponent(promptText);
+  const url = `https://image.pollinations.ai/prompt/${encoded}?width=512&height=512&seed=${seed}&model=flux&nologo=true`;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 12000);
+
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(url);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+async function loadRound() {
+  roundGenerationId += 1;
+  const currentGenId = roundGenerationId;
+
+  roundAnswered = false;
+  usedHelpThisRound = false;
+  currentObj = pickNextObject();
+
+  updateHUD();
+  updateHostUI();
+
+  const extraHintEl = document.getElementById('extra-hint-display');
+  extraHintEl.classList.add('hidden');
+  extraHintEl.textContent = `🔎 Aniq ishora: ${currentObj.extraHint}`;
+
+  document.getElementById('btn-5050').disabled = false;
+  document.getElementById('btn-hint').disabled = false;
+  document.getElementById('btn-skip').disabled = false;
+
+  const matEl = document.getElementById('materials-list');
+  const hintEl = document.getElementById('hint-display');
+
+  if (state.level <= 2) {
+    matEl.innerHTML = `<strong class="text-white">🧩 Ashyolar:</strong> ${currentObj.easyMat}`;
+    hintEl.textContent = `💡 Jumboq: ${currentObj.hint}`;
+  } else if (state.level <= 5) {
+    matEl.innerHTML = `<strong class="text-white">🧩 Ashyolar:</strong> ${currentObj.hardMat}`;
+    hintEl.textContent = `💡 Jumboq: ${currentObj.hint}`;
+  } else {
+    matEl.innerHTML = `<strong class="text-white">🧩 Ashyolar:</strong> Fon bilan aralashib ketgan 15+ maxfiy buyumlar`;
+    hintEl.textContent = `💡 Sirli ishora: ${currentObj.hint.slice(0, 28)}...`;
+  }
+
+  renderOptions(currentObj);
+  drawFallbackArt(currentObj, state.level);
+
+  const imgEl = document.getElementById('art-image');
+  const canvasEl = document.getElementById('fallback-canvas');
+  const loaderEl = document.getElementById('loader');
+  const modeBadge = document.getElementById('ai-mode-badge');
+
+  imgEl.style.display = 'none';
+  canvasEl.style.display = 'block';
+  loaderEl.classList.remove('opacity-0', 'pointer-events-none');
+  modeBadge.textContent = '⏳ AI yasamoqda...';
+
+  const fullPrompt = buildProgressivePrompt(currentObj, state.level);
+  const generatedDataUrl = await generateScrapArtImage(fullPrompt, currentGenId);
+
+  if (currentGenId !== roundGenerationId) return;
+
+  if (generatedDataUrl) {
+    imgEl.src = generatedDataUrl;
+    document.getElementById('zoom-img').src = generatedDataUrl;
+    imgEl.style.display = 'block';
+    canvasEl.style.display = 'none';
+    modeBadge.textContent = '✨ Gemini AI Skrap-Art';
+  } else {
+    modeBadge.textContent = '🎨 Skrap-Art Kollaj';
+  }
+
+  loaderEl.classList.add('opacity-0', 'pointer-events-none');
+}
+
+/* =========================================================
+   7. LAYERED CANVAS SCRAP-ART COLLAGE RENDERER (Camouflaged Fallback)
+========================================================= */
+function drawFallbackArt(obj, level) {
+  const canvas = document.getElementById('fallback-canvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // Camouflage Cluttered Backdrop
+  const grad = ctx.createRadialGradient(w*0.45, h*0.45, 25, w/2, h/2, 260);
+  grad.addColorStop(0, '#332259');
+  grad.addColorStop(0.65, '#1b1138');
+  grad.addColorStop(1, '#0d0721');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Dense Background Camouflage Clutter (matches sculpture items)
+  const items = obj.emojis;
+  const bgClutter = [...items, '🔩', '🔌', '🥄', '🧶', '📎', '🥫', '📦', '🪣', '🍂', '🧱'];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const bgCount = 26 + Math.min(level * 4, 24);
+  for (let i = 0; i < bgCount; i++) {
+    ctx.save();
+    const bx = ((i * 73 + level * 19) % (w + 40)) - 20;
+    const by = ((i * 59 + level * 31) % (h + 40)) - 20;
+    ctx.translate(bx, by);
+    ctx.rotate((i * 0.65) + level);
+    ctx.globalAlpha = 0.28 + ((i % 3) * 0.08);
+    ctx.font = `${36 + (i % 4) * 12}px serif`;
+    ctx.fillText(bgClutter[i % bgClutter.length], 0, 0);
+    ctx.restore();
+  }
+
+  // Skewed / Tilted Perspective Composite Sculpture
+  ctx.save();
+  ctx.translate(w/2 + (level % 2 === 0 ? 14 : -14), h/2 + 8);
+  ctx.rotate((level % 2 === 0 ? 1 : -1) * (0.28 + Math.min(level * 0.04, 0.35)));
+  ctx.scale(0.92, 0.84);
+
+  const parts = [
+    { x: 0, y: 10, size: 105, rot: -0.15 },
+    { x: -58, y: -20, size: 64, rot: -0.45 },
+    { x: 60, y: -16, size: 64, rot: 0.42 },
+    { x: 4, y: -64, size: 58, rot: 0.2 }
+  ];
+
+  parts.forEach((p, idx) => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = 0.92;
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 12;
+    ctx.font = `${p.size}px serif`;
+    ctx.fillText(items[idx % items.length], 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+
+  // Foreground Camouflage Distractors partially overlapping the sculpture
+  const fgCount = 6 + Math.min(level * 2, 10);
+  for (let i = 0; i < fgCount; i++) {
+    ctx.save();
+    const fx = 35 + ((i * 89 + level * 17) % (w - 70));
+    const fy = 35 + ((i * 67 + level * 23) % (h - 70));
+    ctx.translate(fx, fy);
+    ctx.rotate(i * 1.1);
+    ctx.globalAlpha = 0.55;
+    ctx.font = `${34 + (i % 3) * 10}px serif`;
+    ctx.fillText(bgClutter[(i + 2) % bgClutter.length], 0, 0);
+    ctx.restore();
+  }
+
+  document.getElementById('zoom-img').src = canvas.toDataURL();
+}
+
+/* =========================================================
+   8. OPTIONS & ANSWER CHECKING
+========================================================= */
+function renderOptions(obj) {
+  const container = document.getElementById('options-container');
+  container.innerHTML = '';
+
+  const shuffled = [...obj.options].sort(() => Math.random() - 0.5);
+  const letters = ['A', 'B', 'C', 'D'];
+
+  shuffled.forEach((optText, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.dataset.value = optText;
+    btn.innerHTML = `
+      <span class="option-letter w-6 h-6 rounded-lg bg-cyan-400/20 text-cyan-300 flex items-center justify-center text-xs font-extrabold shrink-0">${letters[i]}</span>
+      <span class="leading-tight">${optText}</span>
+    `;
+    btn.onclick = () => checkAnswer(btn, optText);
+    container.appendChild(btn);
+  });
+}
+
+function checkAnswer(btnEl, selectedValue) {
+  if (roundAnswered) return;
+  roundAnswered = true;
+  SoundFX.click();
+
+  const isCorrect = selectedValue === currentObj.answer;
+  const allBtns = document.querySelectorAll('.option-btn');
+
+  if (isCorrect) {
+    btnEl.classList.add('correct');
+    SoundFX.win();
+
+    let baseReward = 100 * state.level;
+    let bonus = 0;
+    state.streak += 1;
+    state.consecutiveMisses = 0;
+
+    if (!usedHelpThisRound) {
+      bonus += Math.round(baseReward * 0.5);
+    }
+    if (state.streak >= 2) {
+      bonus += state.streak * 25;
+    }
+
+    // Add newly discovered object to distinct collection showcase
+    if (!state.discoveredItems.some(d => d.name === currentObj.answer)) {
+      state.discoveredItems.push({
+        name: currentObj.answer,
+        emoji: currentObj.realEmoji || currentObj.emojis[0]
+      });
+    }
+
+    const totalEarned = baseReward + bonus;
+    state.coins += totalEarned;
+    const completedLevel = state.level;
+    state.level += 1;
+    saveState();
+    updateHUD();
+    renderFoundCollection();
+
+    setTimeout(() => {
+      SoundFX.coin();
+      showResultModal(
+        true,
+        "🎉 Barakalla! To'g'ri topdingiz!",
+        `Skrapt-art ichiga yashiringan obyekt — <b class="text-yellow-300">"${currentObj.answer}"</b> edi! ${completedLevel}-daraja zabt etildi.`,
+        `+${totalEarned} 🪙 (Seriya: ${state.streak}🔥)`
+      );
+    }, 550);
+
+  } else {
+    btnEl.classList.add('wrong');
+    SoundFX.lose();
+
+    allBtns.forEach(b => {
+      if (b.dataset.value === currentObj.answer) {
+        b.classList.add('correct');
+      }
+    });
+
+    state.streak = 0;
+    state.consecutiveMisses += 1;
+    const triggeredPenalty = state.consecutiveMisses >= 3;
+    saveState();
+    updateHUD();
+
+    setTimeout(() => {
+      if (triggeredPenalty) {
+        openPenaltyModal();
+      } else {
+        const left = 3 - state.consecutiveMisses;
+        showResultModal(
+          false,
+          "😅 AI sizni chalg'itdi!",
+          `Aslida bu <b class="text-yellow-300">"${currentObj.answer}"</b> edi. Yana <b>${left} ta</b> xato qilsangiz jarima sinovi tushadi!`,
+          `0 🪙`
+        );
+      }
+    }, 750);
+  }
+}
+
+function showResultModal(win, title, desc, rewardText) {
+  const iconEl = document.getElementById('res-object-icon');
+  const badgeEl = document.getElementById('res-object-badge');
+  const cardEl = document.getElementById('res-reveal-card');
+
+  iconEl.textContent = currentObj.realEmoji || currentObj.emojis[0];
+  badgeEl.textContent = currentObj.answer;
+
+  if (win) {
+    cardEl.classList.remove('border-rose-400', 'opacity-80');
+    cardEl.classList.add('border-yellow-300');
+    badgeEl.className = 'mt-1 px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide';
+  } else {
+    cardEl.classList.remove('border-yellow-300');
+    cardEl.classList.add('border-rose-400', 'opacity-80');
+    badgeEl.className = 'mt-1 px-2.5 py-0.5 rounded-full bg-rose-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide';
+  }
+
+  document.getElementById('res-title').textContent = title;
+  document.getElementById('res-desc').innerHTML = desc;
+  document.getElementById('res-reward').textContent = rewardText;
+  const modal = document.getElementById('result-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function nextRound() {
+  SoundFX.click();
+  const modal = document.getElementById('result-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  loadRound();
+}
+
+/* =========================================================
+   8B. 3-STRIKE PENALTY CHALLENGE LOGIC
+========================================================= */
+function openPenaltyModal() {
+  activePenalty = createPenaltyChallenge();
+  document.getElementById('penalty-icon').textContent = activePenalty.icon;
+  document.getElementById('penalty-type-title').textContent = activePenalty.title;
+  document.getElementById('penalty-question').textContent = activePenalty.question;
+  document.getElementById('penalty-feedback').classList.add('hidden');
+
+  const optsWrap = document.getElementById('penalty-options');
+  optsWrap.innerHTML = '';
+  const shuffled = [...activePenalty.options].sort(() => Math.random() - 0.5);
+
+  shuffled.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'bg-white/10 hover:bg-white/20 border border-white/25 rounded-2xl py-3 px-2.5 text-sm font-extrabold text-white active:scale-95 transition';
+    btn.textContent = opt;
+    btn.onclick = () => checkPenaltyAnswer(btn, opt);
+    optsWrap.appendChild(btn);
+  });
+
+  const modal = document.getElementById('penalty-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function checkPenaltyAnswer(btnEl, selected) {
+  SoundFX.click();
+  if (selected === activePenalty.answer) {
+    btnEl.className = 'bg-emerald-500 border border-white rounded-2xl py-3 px-2.5 text-sm font-extrabold text-slate-950';
+    SoundFX.win();
+    state.consecutiveMisses = 0;
+    saveState();
+    updateHUD();
+    showToast("✅ Jarimadan o'tdingiz! Jonlar tiklandi ❤️❤️❤️");
+
+    setTimeout(() => {
+      const modal = document.getElementById('penalty-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      loadRound();
+    }, 650);
+  } else {
+    btnEl.className = 'bg-rose-600/60 border border-rose-400 rounded-2xl py-3 px-2.5 text-sm font-extrabold text-white opacity-50 pointer-events-none';
+    SoundFX.lose();
+    document.getElementById('penalty-feedback').classList.remove('hidden');
+  }
+}
+
+/* =========================================================
+   9. BOOSTERS, ZOOM & SHOP SYSTEM
+========================================================= */
+function openZoomModal() {
+  SoundFX.click();
+  const modal = document.getElementById('zoom-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeZoomModal() {
+  const modal = document.getElementById('zoom-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function useFiftyFifty() {
+  if (roundAnswered) return;
+  if (state.coins < 150) {
+    showToast('❌ Tanga yetmaydi! (150 🪙 kerak)');
+    return;
+  }
+  const btns = Array.from(document.querySelectorAll('.option-btn'))
+    .filter(b => b.dataset.value !== currentObj.answer && !b.classList.contains('eliminated'));
+
+  if (btns.length <= 1) return;
+
+  state.coins -= 150;
+  usedHelpThisRound = true;
+  saveState();
+  updateHUD();
+  SoundFX.coin();
+
+  btns.sort(() => Math.random() - 0.5).slice(0, 2).forEach(b => b.classList.add('eliminated'));
+  document.getElementById('btn-5050').disabled = true;
+  showToast("🎯 2 ta noto'g'ri variant o'chirildi!");
+}
+
+function useExtraHint() {
+  if (roundAnswered) return;
+  if (state.coins < 100) {
+    showToast('❌ Tanga yetmaydi! (100 🪙 kerak)');
+    return;
+  }
+  state.coins -= 100;
+  usedHelpThisRound = true;
+  saveState();
+  updateHUD();
+  SoundFX.coin();
+
+  document.getElementById('extra-hint-display').classList.remove('hidden');
+  document.getElementById('btn-hint').disabled = true;
+  showToast("🔍 Qo'shimcha aniq sha'ma ochildi!");
+}
+
+function useSkipRound() {
+  if (roundAnswered) return;
+  if (state.coins < 200) {
+    showToast('❌ Tanga yetmaydi! (200 🪙 kerak)');
+    return;
+  }
+  state.coins -= 200;
+  saveState();
+  updateHUD();
+  SoundFX.coin();
+  showToast('⏭ Raund almashtirildi!');
+  loadRound();
+}
+
+function openShop() {
+  SoundFX.click();
+  renderSkinsShop();
+  updateHUD();
+  const modal = document.getElementById('shop-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeShop() {
+  SoundFX.click();
+  const modal = document.getElementById('shop-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function buyFromShop(type) {
+  closeShop();
+  if (type === '5050') useFiftyFifty();
+  if (type === 'hint') useExtraHint();
+  if (type === 'skip') useSkipRound();
+}
+
+function renderSkinsShop() {
+  const container = document.getElementById('skins-list');
+  container.innerHTML = '';
+
+  SKINS.forEach(skin => {
+    const isOwned = state.ownedSkins.includes(skin.id);
+    const isEquipped = state.equippedSkin === skin.id;
+
+    let btnClass = 'bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950';
+    let btnLabel = `${skin.price} 🪙`;
+
+    if (isEquipped) {
+      btnClass = 'bg-emerald-400 text-slate-950';
+      btnLabel = 'Tanlangan ✓';
+    } else if (isOwned) {
+      btnClass = 'bg-cyan-400 text-slate-950';
+      btnLabel = 'Kiyish';
+    }
+
+    const item = document.createElement('div');
+    item.className = 'bg-white/5 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-2';
+    item.innerHTML = `
+      <div>
+        <h4 class="text-xs font-bold text-white">${skin.avatar} ${skin.name}</h4>
+        <p class="text-[11px] text-purple-200">${skin.desc}</p>
+      </div>
+      <button class="${btnClass} font-extrabold text-xs px-3 py-2 rounded-xl shrink-0" onclick="handleSkinAction('${skin.id}')">${btnLabel}</button>
+    `;
+    container.appendChild(item);
+  });
+}
+
+function handleSkinAction(skinId) {
+  const skin = SKINS.find(s => s.id === skinId);
+  if (!skin) return;
+
+  if (state.ownedSkins.includes(skinId)) {
+    state.equippedSkin = skinId;
+    saveState();
+    SoundFX.click();
+    updateHostUI();
+    renderSkinsShop();
+    showToast(`🎭 ${skin.name} faollashtirildi!`);
+    return;
+  }
+
+  if (state.coins < skin.price) {
+    showToast(`❌ Tanga yetmaydi! (${skin.price} 🪙 kerak)`);
+    return;
+  }
+
+  state.coins -= skin.price;
+  state.ownedSkins.push(skinId);
+  state.equippedSkin = skinId;
+  saveState();
+  SoundFX.win();
+  updateHUD();
+  updateHostUI();
+  renderSkinsShop();
+  showToast(`🎉 Yangi skin sotib olindi: ${skin.name}!`);
+}
+
+window.addEventListener('DOMContentLoaded', initGame);
+</script>
+</body>
+</html>
