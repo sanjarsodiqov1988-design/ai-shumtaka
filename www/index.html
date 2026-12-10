@@ -186,6 +186,9 @@
       🪙 150
     </button>
     <div class="flex items-center gap-1">
+      <button onclick="openApiSettings()" title="AI API Sozlamalari" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-sm active:scale-90 transition">
+        ⚙️
+      </button>
       <button id="mute-btn" onclick="toggleMute()" title="Ovozni yoqish/o'chirish" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-sm active:scale-90 transition">
         🔊
       </button>
@@ -371,6 +374,28 @@
   <div class="w-full max-w-[430px] bg-[#160a33] border-2 border-yellow-400 rounded-3xl p-2.5 text-center shadow-2xl">
     <img id="zoom-img" alt="Zoomed AI Sculpture" class="w-full rounded-2xl">
     <p class="text-xs text-purple-200 mt-2 font-medium">Yopish uchun ekranga bosing</p>
+  </div>
+</div>
+
+<!-- API Key Settings Modal (Cheksiz AI uchun) -->
+<div id="api-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+  <div class="w-full max-w-[400px] bg-gradient-to-b from-[#251154] to-[#12072c] border-2 border-cyan-400 rounded-3xl p-5 shadow-2xl">
+    <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-white/15">
+      <div class="text-base font-extrabold text-cyan-300">⚙️ Cheksiz AI Sozlamalari</div>
+      <button onclick="closeApiSettings()" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">✕</button>
+    </div>
+    <p class="text-xs text-purple-200 leading-relaxed mb-3">
+      Bepul rejimda har 45 soniyada 1 ta AI rasm ochiladi (qolgan vaqtda avtomatik Skrap-Art kollaj ishlaydi). Cheksiz AI rasmlar uchun bepul <b>Gemini API Key</b> kiriting:
+    </p>
+    <input id="gemini-key-input" type="password" placeholder="AIzaSy... (ixtiyoriy)" class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2.5 text-xs text-white mb-3 focus:outline-none focus:border-cyan-400">
+    <div class="flex gap-2">
+      <button onclick="saveApiKey()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-extrabold text-xs">
+        Saqlash ✓
+      </button>
+      <button onclick="clearApiKey()" class="px-3 py-2.5 rounded-xl bg-white/10 text-rose-300 font-bold text-xs">
+        Tozalash
+      </button>
+    </div>
   </div>
 </div>
 
@@ -875,7 +900,8 @@ const DEFAULT_STATE = {
   discoveredItems: [],
   equippedSkin: 'default',
   ownedSkins: ['default'],
-  usedIndices: []
+  usedIndices: [],
+  customApiKey: ''
 };
 
 let state = { ...DEFAULT_STATE, ...(JSON.parse(localStorage.getItem('ai_shumtaka_camo_v1')) || {}) };
@@ -893,7 +919,7 @@ let roundAnswered = false;
 let usedHelpThisRound = false;
 let roundGenerationId = 0;
 let activePenalty = null;
-
+let lastPollinationsCall = 0;
 /* =========================================================
    5. INITIALIZATION & UI UPDATING
 ========================================================= */
@@ -942,11 +968,9 @@ function renderFoundCollection() {
   // Show most recently found items first as distinct glowing chips
   [...state.discoveredItems].reverse().forEach((item, idx) => {
     const chip = document.createElement('div');
-    chip.className = `shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border ${
-      idx === 0
-        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-sm shadow-emerald-400/30'
-        : 'bg-white/10 border-white/15 text-white'
-    }`;
+    chip.className = idx === 0
+      ? 'shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-400 text-[11px] font-extrabold text-white shadow-sm'
+      : 'shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-purple-100';
     chip.innerHTML = `<span>${item.emoji}</span><span>${item.name}</span>`;
     strip.appendChild(chip);
   });
@@ -968,11 +992,11 @@ function showToast(msg) {
   setTimeout(() => {
     toast.classList.remove('opacity-100', 'translate-y-0');
     toast.classList.add('opacity-0', '-translate-y-4');
-  }, 2200);
+  }, 2300);
 }
 
 /* =========================================================
-   6. GEMINI IMAGE GENERATION API WITH EXPONENTIAL BACKOFF
+   6. PROGRESSIVE CAMOUFLAGE ROUND & AI GENERATION
 ========================================================= */
 function pickNextObject() {
   if (state.usedIndices.length >= OBJECTS_DB.length) {
@@ -986,46 +1010,103 @@ function pickNextObject() {
 }
 
 function buildProgressivePrompt(obj, level) {
-  let difficultyLayer = '';
+  let camoIntensity = '';
   if (level <= 2) {
-    difficultyLayer = `${obj.camoBg}, realistic photography with natural shadows where background clutter partially overlaps and disguises the sculpture edges, slightly off-center framing, no text`;
+    camoIntensity = 'naturalistic diorama photography, camouflaged assemblage sculpture partially blending into matching background clutter, deceptive off-center camera angle, rich textures';
   } else if (level <= 5) {
-    difficultyLayer = `${obj.camoBg}, heavy visual camouflage where surrounding objects share the exact same colors and textures, extreme perspective distortion, partially obscured behind foreground clutter, dim moody lighting, no text`;
+    camoIntensity = 'heavy visual camouflage optical illusion, dense matching foreground and background clutter partially overlapping the sculpture, tilted perspective, tricky shadow play, complex Arcimboldo junk art';
   } else {
-    difficultyLayer = `${obj.camoBg}, mind-bending optical pile illusion where a chaotic heap of junk only forms the hidden silhouette from this exact crooked camera angle, deep shadows, dense foreground obstacles, high visual noise, no text`;
+    camoIntensity = 'extreme surrealist visual puzzle, maximum camouflage amidst dozens of identical-colored household junk items, macro foreshortened angle, intricate optical illusion where the hidden silhouette only emerges on close inspection';
   }
-  return `${obj.promptCore}, ${difficultyLayer}`;
+  return `${obj.promptCore}, ${obj.camoBg}, ${camoIntensity}`;
+}
+
+function isRateLimitBannerImage(img) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, 64, 64);
+    const data = ctx.getImageData(0, 46, 64, 18).data;
+    let brightPixels = 0;
+    const total = 64 * 18;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 235 && data[i + 1] > 232 && data[i + 2] > 220) {
+        brightPixels++;
+      }
+    }
+    return (brightPixels / total) > 0.68;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function generateScrapArtImage(promptText, genId) {
-  if (genId !== roundGenerationId) return null;
-  const seed = Math.floor(Math.random() * 999999);
-  const encoded = encodeURIComponent(promptText);
-  const url = `https://image.pollinations.ai/prompt/${encoded}?width=512&height=512&seed=${seed}&model=flux&nologo=true`;
+  const userKey = (state.customApiKey || '').trim();
+  const activeKey = userKey || "";
+
+  if (activeKey) {
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${activeKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          instances: [{ prompt: promptText }],
+          parameters: { sampleCount: 1, aspectRatio: "1:1" }
+        })
+      });
+      if (response.ok) {
+        const result = await response.json();
+        const b64 = result?.predictions?.[0]?.bytesBase64Encoded;
+        if (b64) {
+          return { url: `data:image/png;base64,${b64}`, source: '✨ Gemini AI Skrap-Art' };
+        }
+      }
+    } catch (err) {}
+  }
+
+  const now = Date.now();
+  if (now - lastPollinationsCall < 46000 && lastPollinationsCall !== 0) {
+    return null;
+  }
 
   return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const timer = setTimeout(() => resolve(null), 12000);
+    const seed = Math.floor(Math.random() * 999999);
+    const encoded = encodeURIComponent(promptText);
+    const url = `https://image.pollinations.ai/prompt/${encoded}?width=512&height=512&seed=${seed}&model=flux&nologo=true`;
+    const probe = new Image();
+    probe.crossOrigin = 'anonymous';
 
-    img.onload = () => {
+    const timer = setTimeout(() => resolve(null), 9500);
+
+    probe.onload = () => {
       clearTimeout(timer);
-      resolve(url);
+      if (genId !== roundGenerationId) return resolve(null);
+      if (isRateLimitBannerImage(probe)) {
+        lastPollinationsCall = Date.now();
+        resolve(null);
+      } else {
+        lastPollinationsCall = Date.now();
+        resolve({ url, source: '✨ AI Skrap-Art' });
+      }
     };
-    img.onerror = () => {
+
+    probe.onerror = () => {
       clearTimeout(timer);
       resolve(null);
     };
-    img.src = url;
+
+    probe.src = url;
   });
 }
 
 async function loadRound() {
-  roundGenerationId += 1;
-  const currentGenId = roundGenerationId;
-
   roundAnswered = false;
   usedHelpThisRound = false;
+  roundGenerationId++;
+  const currentGenId = roundGenerationId;
+
   currentObj = pickNextObject();
 
   updateHUD();
@@ -1049,8 +1130,8 @@ async function loadRound() {
     matEl.innerHTML = `<strong class="text-white">🧩 Ashyolar:</strong> ${currentObj.hardMat}`;
     hintEl.textContent = `💡 Jumboq: ${currentObj.hint}`;
   } else {
-    matEl.innerHTML = `<strong class="text-white">🧩 Ashyolar:</strong> Fon bilan aralashib ketgan 15+ maxfiy buyumlar`;
-    hintEl.textContent = `💡 Sirli ishora: ${currentObj.hint.slice(0, 28)}...`;
+    matEl.innerHTML = `<strong class="text-white">🧩 Ashyolar:</strong> 15+ aralash kamuflyaj buyumlar (Ekspert rejimi)`;
+    hintEl.textContent = `💡 Sirli ishora: ${currentObj.hint.slice(0, 36)}...`;
   }
 
   renderOptions(currentObj);
@@ -1059,33 +1140,40 @@ async function loadRound() {
   const imgEl = document.getElementById('art-image');
   const canvasEl = document.getElementById('fallback-canvas');
   const loaderEl = document.getElementById('loader');
-  const modeBadge = document.getElementById('ai-mode-badge');
+  const badgeEl = document.getElementById('ai-mode-badge');
 
   imgEl.style.display = 'none';
   canvasEl.style.display = 'block';
   loaderEl.classList.remove('opacity-0', 'pointer-events-none');
-  modeBadge.textContent = '⏳ AI yasamoqda...';
+  badgeEl.textContent = '✨ AI Skrap-Art';
 
-  const fullPrompt = buildProgressivePrompt(currentObj, state.level);
-  const generatedDataUrl = await generateScrapArtImage(fullPrompt, currentGenId);
+  const promptText = buildProgressivePrompt(currentObj, state.level);
+  const generated = await generateScrapArtImage(promptText, currentGenId);
 
   if (currentGenId !== roundGenerationId) return;
 
-  if (generatedDataUrl) {
-    imgEl.src = generatedDataUrl;
-    document.getElementById('zoom-img').src = generatedDataUrl;
-    imgEl.style.display = 'block';
-    canvasEl.style.display = 'none';
-    modeBadge.textContent = '✨ Gemini AI Skrap-Art';
+  if (generated && generated.url) {
+    imgEl.onload = () => {
+      if (currentGenId !== roundGenerationId) return;
+      imgEl.style.display = 'block';
+      canvasEl.style.display = 'none';
+      badgeEl.textContent = generated.source;
+      document.getElementById('zoom-img').src = generated.url;
+      loaderEl.classList.add('opacity-0', 'pointer-events-none');
+    };
+    imgEl.onerror = () => {
+      badgeEl.textContent = '🎨 Skrap-Art Kollaj';
+      loaderEl.classList.add('opacity-0', 'pointer-events-none');
+    };
+    imgEl.src = generated.url;
   } else {
-    modeBadge.textContent = '🎨 Skrap-Art Kollaj';
+    badgeEl.textContent = '🎨 Skrap-Art Kollaj';
+    loaderEl.classList.add('opacity-0', 'pointer-events-none');
   }
-
-  loaderEl.classList.add('opacity-0', 'pointer-events-none');
 }
 
 /* =========================================================
-   7. LAYERED CANVAS SCRAP-ART COLLAGE RENDERER (Camouflaged Fallback)
+   7. CAMOUFLAGED CANVAS SCRAP-ART GENERATOR (Fallback)
 ========================================================= */
 function drawFallbackArt(obj, level) {
   const canvas = document.getElementById('fallback-canvas');
@@ -1093,78 +1181,87 @@ function drawFallbackArt(obj, level) {
   const w = canvas.width;
   const h = canvas.height;
 
-  // Camouflage Cluttered Backdrop
-  const grad = ctx.createRadialGradient(w*0.45, h*0.45, 25, w/2, h/2, 260);
-  grad.addColorStop(0, '#332259');
-  grad.addColorStop(0.65, '#1b1138');
-  grad.addColorStop(1, '#0d0721');
+  const bgPalettes = [
+    ['#2b2d1f', '#171911'],
+    ['#36241c', '#1c120d'],
+    ['#252936', '#12151f'],
+    ['#332c1d', '#1a160d']
+  ];
+  const pal = bgPalettes[level % bgPalettes.length];
+  const grad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 270);
+  grad.addColorStop(0, pal[0]);
+  grad.addColorStop(1, pal[1]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Dense Background Camouflage Clutter (matches sculpture items)
   const items = obj.emojis;
-  const bgClutter = [...items, '🔩', '🔌', '🥄', '🧶', '📎', '🥫', '📦', '🪣', '🍂', '🧱'];
+  const bgClutter = [...items, '🔩', '🔌', '🥄', '🧶', '📎', '🥫', '🪵', '🍂', '🪨', '🧺'];
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  // Background camouflage clutter
   const bgCount = 26 + Math.min(level * 4, 24);
   for (let i = 0; i < bgCount; i++) {
+    const bx = ((i * 89 + level * 37) % (w - 30)) + 15;
+    const by = ((i * 67 + level * 53) % (h - 40)) + 20;
+    const rot = ((i * 1.3) % 6.28);
     ctx.save();
-    const bx = ((i * 73 + level * 19) % (w + 40)) - 20;
-    const by = ((i * 59 + level * 31) % (h + 40)) - 20;
     ctx.translate(bx, by);
-    ctx.rotate((i * 0.65) + level);
-    ctx.globalAlpha = 0.28 + ((i % 3) * 0.08);
-    ctx.font = `${36 + (i % 4) * 12}px serif`;
+    ctx.rotate(rot);
+    ctx.globalAlpha = 0.28;
+    ctx.font = `${28 + (i % 4) * 8}px serif`;
     ctx.fillText(bgClutter[i % bgClutter.length], 0, 0);
     ctx.restore();
   }
 
-  // Skewed / Tilted Perspective Composite Sculpture
+  // Skewed & tilted central sculpture
+  const tiltAngle = ((level % 2 === 0 ? 1 : -1) * (0.28 + (level % 3) * 0.14));
   ctx.save();
-  ctx.translate(w/2 + (level % 2 === 0 ? 14 : -14), h/2 + 8);
-  ctx.rotate((level % 2 === 0 ? 1 : -1) * (0.28 + Math.min(level * 0.04, 0.35)));
-  ctx.scale(0.92, 0.84);
+  ctx.translate(w / 2 + ((level % 3 - 1) * 18), h / 2 + 6);
+  ctx.rotate(tiltAngle);
+  ctx.globalAlpha = 0.92;
 
-  const parts = [
-    { x: 0, y: 10, size: 105, rot: -0.15 },
-    { x: -58, y: -20, size: 64, rot: -0.45 },
-    { x: 60, y: -16, size: 64, rot: 0.42 },
-    { x: 4, y: -64, size: 58, rot: 0.2 }
+  const positions = [
+    { x: 0, y: 10, size: 102, rot: -0.15 },
+    { x: -56, y: -22, size: 62, rot: -0.4 },
+    { x: 58, y: -18, size: 62, rot: 0.4 },
+    { x: 0, y: -58, size: 56, rot: 0.2 }
   ];
 
-  parts.forEach((p, idx) => {
+  positions.forEach((p, idx) => {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    ctx.globalAlpha = 0.92;
-    ctx.shadowColor = 'rgba(0,0,0,0.65)';
-    ctx.shadowBlur = 12;
     ctx.font = `${p.size}px serif`;
     ctx.fillText(items[idx % items.length], 0, 0);
     ctx.restore();
   });
   ctx.restore();
 
-  // Foreground Camouflage Distractors partially overlapping the sculpture
-  const fgCount = 6 + Math.min(level * 2, 10);
+  // Foreground overlapping camouflage layer
+  const fgCount = 8 + Math.min(level * 2, 12);
   for (let i = 0; i < fgCount; i++) {
+    const fx = ((i * 113 + 45) % (w - 40)) + 20;
+    const fy = ((i * 97 + 30) % (h - 50)) + 25;
     ctx.save();
-    const fx = 35 + ((i * 89 + level * 17) % (w - 70));
-    const fy = 35 + ((i * 67 + level * 23) % (h - 70));
     ctx.translate(fx, fy);
-    ctx.rotate(i * 1.1);
+    ctx.rotate(i * 0.9);
     ctx.globalAlpha = 0.55;
-    ctx.font = `${34 + (i % 3) * 10}px serif`;
-    ctx.fillText(bgClutter[(i + 2) % bgClutter.length], 0, 0);
+    ctx.font = `${30 + (i % 3) * 7}px serif`;
+    ctx.fillText(items[i % items.length], 0, 0);
     ctx.restore();
   }
 
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = 'bold 11px Inter, sans-serif';
+  ctx.fillText(`KAMUFLYAJ RAKURS • ${level}-DARAJA`, w / 2, h - 14);
   document.getElementById('zoom-img').src = canvas.toDataURL();
 }
 
 /* =========================================================
-   8. OPTIONS & ANSWER CHECKING
+   8. OPTIONS, ANSWER CHECKING & 3-STRIKE PENALTY
 ========================================================= */
 function renderOptions(obj) {
   const container = document.getElementById('options-container');
@@ -1177,13 +1274,20 @@ function renderOptions(obj) {
     const btn = document.createElement('button');
     btn.className = 'option-btn';
     btn.dataset.value = optText;
-    btn.innerHTML = `
-      <span class="option-letter w-6 h-6 rounded-lg bg-cyan-400/20 text-cyan-300 flex items-center justify-center text-xs font-extrabold shrink-0">${letters[i]}</span>
-      <span class="leading-tight">${optText}</span>
-    `;
+    btn.innerHTML = `<span class="option-letter w-6 h-6 rounded-lg bg-cyan-400/20 text-cyan-300 flex items-center justify-center text-xs font-extrabold shrink-0">${letters[i]}</span><span class="leading-tight">${optText}</span>`;
     btn.onclick = () => checkAnswer(btn, optText);
     container.appendChild(btn);
   });
+}
+
+function recordDiscoveredItem(obj) {
+  const exists = state.discoveredItems.some(item => item.name === obj.answer);
+  if (!exists) {
+    state.discoveredItems.push({
+      name: obj.answer,
+      emoji: obj.realEmoji || obj.emojis[0]
+    });
+  }
 }
 
 function checkAnswer(btnEl, selectedValue) {
@@ -1198,7 +1302,7 @@ function checkAnswer(btnEl, selectedValue) {
     btnEl.classList.add('correct');
     SoundFX.win();
 
-    let baseReward = 100 * state.level;
+    let baseReward = 120 * state.level;
     let bonus = 0;
     state.streak += 1;
     state.consecutiveMisses = 0;
@@ -1207,21 +1311,15 @@ function checkAnswer(btnEl, selectedValue) {
       bonus += Math.round(baseReward * 0.5);
     }
     if (state.streak >= 2) {
-      bonus += state.streak * 25;
-    }
-
-    // Add newly discovered object to distinct collection showcase
-    if (!state.discoveredItems.some(d => d.name === currentObj.answer)) {
-      state.discoveredItems.push({
-        name: currentObj.answer,
-        emoji: currentObj.realEmoji || currentObj.emojis[0]
-      });
+      bonus += state.streak * 30;
     }
 
     const totalEarned = baseReward + bonus;
     state.coins += totalEarned;
     const completedLevel = state.level;
     state.level += 1;
+
+    recordDiscoveredItem(currentObj);
     saveState();
     updateHUD();
     renderFoundCollection();
@@ -1230,8 +1328,9 @@ function checkAnswer(btnEl, selectedValue) {
       SoundFX.coin();
       showResultModal(
         true,
-        "🎉 Barakalla! To'g'ri topdingiz!",
-        `Skrapt-art ichiga yashiringan obyekt — <b class="text-yellow-300">"${currentObj.answer}"</b> edi! ${completedLevel}-daraja zabt etildi.`,
+        currentObj,
+        "🎉 Barakalla! Yashirin shaklni topdingiz!",
+        `Bu haqiqatan ham <b>"${currentObj.answer}"</b> edi! ${completedLevel}-daraja zabt etildi va kolleksiyaga qo'shildi.`,
         `+${totalEarned} 🪙 (Seriya: ${state.streak}🔥)`
       );
     }, 550);
@@ -1248,47 +1347,50 @@ function checkAnswer(btnEl, selectedValue) {
 
     state.streak = 0;
     state.consecutiveMisses += 1;
-    const triggeredPenalty = state.consecutiveMisses >= 3;
     saveState();
     updateHUD();
 
-    setTimeout(() => {
-      if (triggeredPenalty) {
+    if (state.consecutiveMisses >= 3) {
+      setTimeout(() => {
         openPenaltyModal();
-      } else {
-        const left = 3 - state.consecutiveMisses;
+      }, 800);
+    } else {
+      const remainingTries = 3 - state.consecutiveMisses;
+      setTimeout(() => {
         showResultModal(
           false,
-          "😅 AI sizni chalg'itdi!",
-          `Aslida bu <b class="text-yellow-300">"${currentObj.answer}"</b> edi. Yana <b>${left} ta</b> xato qilsangiz jarima sinovi tushadi!`,
-          `0 🪙`
+          currentObj,
+          "😅 Kamuflyaj sizni chalg'itdi!",
+          `Aslida bu <b>"${currentObj.answer}"</b> edi. Ketma-ket 3-xatoga yana <b>${remainingTries} ta</b> imkoniyat qoldi.`,
+          `0 🪙 (Jarimagacha: ${remainingTries} ❤️)`
         );
-      }
-    }, 750);
+      }, 750);
+    }
   }
 }
 
-function showResultModal(win, title, desc, rewardText) {
+function showResultModal(win, obj, title, desc, rewardText) {
+  const showcase = document.getElementById('res-reveal-card');
   const iconEl = document.getElementById('res-object-icon');
   const badgeEl = document.getElementById('res-object-badge');
-  const cardEl = document.getElementById('res-reveal-card');
 
-  iconEl.textContent = currentObj.realEmoji || currentObj.emojis[0];
-  badgeEl.textContent = currentObj.answer;
+  iconEl.textContent = obj.realEmoji || obj.emojis[0];
+  badgeEl.textContent = obj.answer;
 
   if (win) {
-    cardEl.classList.remove('border-rose-400', 'opacity-80');
-    cardEl.classList.add('border-yellow-300');
+    showcase.classList.remove('opacity-75', 'border-rose-400');
+    showcase.classList.add('border-yellow-300');
     badgeEl.className = 'mt-1 px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide';
   } else {
-    cardEl.classList.remove('border-yellow-300');
-    cardEl.classList.add('border-rose-400', 'opacity-80');
+    showcase.classList.remove('border-yellow-300');
+    showcase.classList.add('opacity-75', 'border-rose-400');
     badgeEl.className = 'mt-1 px-2.5 py-0.5 rounded-full bg-rose-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide';
   }
 
   document.getElementById('res-title').textContent = title;
   document.getElementById('res-desc').innerHTML = desc;
   document.getElementById('res-reward').textContent = rewardText;
+
   const modal = document.getElementById('result-modal');
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -1303,7 +1405,7 @@ function nextRound() {
 }
 
 /* =========================================================
-   8B. 3-STRIKE PENALTY CHALLENGE LOGIC
+   8B. 3-STRIKE PENALTY MODAL LOGIC
 ========================================================= */
 function openPenaltyModal() {
   activePenalty = createPenaltyChallenge();
@@ -1314,12 +1416,14 @@ function openPenaltyModal() {
 
   const optsWrap = document.getElementById('penalty-options');
   optsWrap.innerHTML = '';
-  const shuffled = [...activePenalty.options].sort(() => Math.random() - 0.5);
 
-  shuffled.forEach(opt => {
+  const shuffled = [...activePenalty.options].sort(() => Math.random() - 0.5);
+  const letters = ['A', 'B', 'C', 'D'];
+
+  shuffled.forEach((opt, idx) => {
     const btn = document.createElement('button');
-    btn.className = 'bg-white/10 hover:bg-white/20 border border-white/25 rounded-2xl py-3 px-2.5 text-sm font-extrabold text-white active:scale-95 transition';
-    btn.textContent = opt;
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="option-letter w-6 h-6 rounded-lg bg-rose-400/20 text-rose-300 flex items-center justify-center text-xs font-extrabold shrink-0">${letters[idx]}</span><span>${opt}</span>`;
     btn.onclick = () => checkPenaltyAnswer(btn, opt);
     optsWrap.appendChild(btn);
   });
@@ -1332,12 +1436,12 @@ function openPenaltyModal() {
 function checkPenaltyAnswer(btnEl, selected) {
   SoundFX.click();
   if (selected === activePenalty.answer) {
-    btnEl.className = 'bg-emerald-500 border border-white rounded-2xl py-3 px-2.5 text-sm font-extrabold text-slate-950';
+    btnEl.classList.add('correct');
     SoundFX.win();
     state.consecutiveMisses = 0;
     saveState();
     updateHUD();
-    showToast("✅ Jarimadan o'tdingiz! Jonlar tiklandi ❤️❤️❤️");
+    showToast("✅ Jarima sinovidan o'tdingiz! Jonlar tiklandi!");
 
     setTimeout(() => {
       const modal = document.getElementById('penalty-modal');
@@ -1346,14 +1450,15 @@ function checkPenaltyAnswer(btnEl, selected) {
       loadRound();
     }, 650);
   } else {
-    btnEl.className = 'bg-rose-600/60 border border-rose-400 rounded-2xl py-3 px-2.5 text-sm font-extrabold text-white opacity-50 pointer-events-none';
+    btnEl.classList.add('wrong');
+    btnEl.disabled = true;
     SoundFX.lose();
     document.getElementById('penalty-feedback').classList.remove('hidden');
   }
 }
 
 /* =========================================================
-   9. BOOSTERS, ZOOM & SHOP SYSTEM
+   9. BOOSTERS, ZOOM, API SETTINGS & SHOP SYSTEM
 ========================================================= */
 function openZoomModal() {
   SoundFX.click();
@@ -1368,13 +1473,44 @@ function closeZoomModal() {
   modal.classList.remove('flex');
 }
 
+function openApiSettings() {
+  SoundFX.click();
+  document.getElementById('gemini-key-input').value = state.customApiKey || '';
+  const modal = document.getElementById('api-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeApiSettings() {
+  const modal = document.getElementById('api-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function saveApiKey() {
+  state.customApiKey = document.getElementById('gemini-key-input').value.trim();
+  saveState();
+  SoundFX.coin();
+  closeApiSettings();
+  showToast(state.customApiKey ? '✅ API kalit saqlandi! Cheksiz AI yoqildi.' : 'ℹ️ Bepul rejim saqlandi.');
+  loadRound();
+}
+
+function clearApiKey() {
+  state.customApiKey = '';
+  document.getElementById('gemini-key-input').value = '';
+  saveState();
+  SoundFX.click();
+  showToast('🗑 API kalit oʻchirildi.');
+}
+
 function useFiftyFifty() {
   if (roundAnswered) return;
   if (state.coins < 150) {
     showToast('❌ Tanga yetmaydi! (150 🪙 kerak)');
     return;
   }
-  const btns = Array.from(document.querySelectorAll('.option-btn'))
+  const btns = Array.from(document.querySelectorAll('#options-container .option-btn'))
     .filter(b => b.dataset.value !== currentObj.answer && !b.classList.contains('eliminated'));
 
   if (btns.length <= 1) return;
@@ -1452,14 +1588,14 @@ function renderSkinsShop() {
     const isOwned = state.ownedSkins.includes(skin.id);
     const isEquipped = state.equippedSkin === skin.id;
 
-    let btnClass = 'bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950';
+    let btnClass = 'bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shrink-0';
     let btnLabel = `${skin.price} 🪙`;
 
     if (isEquipped) {
-      btnClass = 'bg-emerald-400 text-slate-950';
+      btnClass = 'bg-emerald-400 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shrink-0';
       btnLabel = 'Tanlangan ✓';
     } else if (isOwned) {
-      btnClass = 'bg-cyan-400 text-slate-950';
+      btnClass = 'bg-cyan-400 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shrink-0';
       btnLabel = 'Kiyish';
     }
 
@@ -1470,7 +1606,7 @@ function renderSkinsShop() {
         <h4 class="text-xs font-bold text-white">${skin.avatar} ${skin.name}</h4>
         <p class="text-[11px] text-purple-200">${skin.desc}</p>
       </div>
-      <button class="${btnClass} font-extrabold text-xs px-3 py-2 rounded-xl shrink-0" onclick="handleSkinAction('${skin.id}')">${btnLabel}</button>
+      <button class="${btnClass}" onclick="handleSkinAction('${skin.id}')">${btnLabel}</button>
     `;
     container.appendChild(item);
   });
